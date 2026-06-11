@@ -70,7 +70,7 @@ x-shared:
       LETSENCRYPT_EMAIL:
 
     image: ${IMAGE_REPO:-ghcr.io/zammad/zammad}:${VERSION:-7.0.1-0006}
-    restart: "no"
+    restart: "unless-stopped"
     volumes:
       - zammad-backup:/var/tmp/zammad:ro  # needed for waiting on restore operations
       - zammad-storage:/opt/zammad/storage
@@ -90,7 +90,7 @@ services:
 
   zammad-elasticsearch:
     image: elasticsearch:${ELASTICSEARCH_VERSION:-9.3.3}
-    restart: "no"
+    restart: "unless-stopped"
     volumes:
       - elasticsearch-data:/usr/share/elasticsearch/data
     environment:
@@ -109,7 +109,7 @@ services:
   zammad-memcached:
     command: memcached -m 256M
     image: memcached:${MEMCACHE_VERSION:-1.6.41-alpine}
-    restart: "no"
+    restart: "unless-stopped"
 
   zammad-nginx:
     <<: *zammad-service
@@ -127,7 +127,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-zammad}
       POSTGRES_PASSWORD: ${POSTGRES_PASS:-zammad}
     image: postgres:${POSTGRES_VERSION:-17.9-alpine}
-    restart: "no"
+    restart: "unless-stopped"
     volumes:
       - postgresql-data:/var/lib/postgresql/data
 
@@ -137,7 +137,7 @@ services:
 
   zammad-redis:
     image: redis:${REDIS_VERSION:-8.6.2-alpine}
-    restart: "no"
+    restart: "unless-stopped"
     volumes:
       - redis-data:/data
 
@@ -151,7 +151,7 @@ services:
 
   zammad-interceptor:
     build: ./zammad-interceptor
-    restart: "no"
+    restart: "unless-stopped"
     ports:
       - "5000:5000"
     environment:
@@ -162,7 +162,7 @@ services:
 
   metabase:
     image: metabase/metabase:latest
-    restart: "no"
+    restart: "unless-stopped"
     ports:
       - "3000:3000"
     volumes:
@@ -171,6 +171,33 @@ services:
       MB_DB_FILE: /metabase-data/metabase.db
     depends_on:
       - zammad-postgresql
+
+  odoo:
+    image: odoo:17.0
+    container_name: odoo_app
+    restart: unless-stopped
+    depends_on:
+      - odoo-db
+    ports:
+      - "8069:8069"
+    environment:
+      - HOST=odoo-db
+      - USER=odoo
+      - PASSWORD=odoo_lonebo_pass  
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+
+  odoo-db:
+    image: postgres:15
+    container_name: odoo_db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_PASSWORD=odoo_lonebo_pass  
+      - POSTGRES_USER=odoo
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data/pgdata
 
 volumes:
   elasticsearch-data:
@@ -184,4 +211,8 @@ volumes:
   zammad-storage:
     driver: local
   metabase-data:
+    driver: local
+  odoo-web-data:
+    driver: local
+  odoo-db-data:
     driver: local
